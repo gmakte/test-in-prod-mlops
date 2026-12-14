@@ -32,12 +32,12 @@ func Build(ctx context.Context) error {
 	}
 	defer client.Close()
 
-	// take the repo from root (".."), skipping big local folders in exclude
+	// take the repo from root (".."), skipping big local folders in exclude.
 	src := client.Host().Directory("..", dagger.HostDirectoryOpts{
-		Exclude: []string{".venv", "mlflow-state", "artifacts", "models", "output", "go", "data/raw/**/*.jpg"},
+		Exclude: []string{".venv", "artifacts", "models", "output", "go", "data/raw/**/*.jpg"},
 	})
 
-	// a clean Python 3.13 container with our code and libraries installed
+	// clean python 3.13 container with our code and libraries installed
 	python := client.Container().
 		From("python:3.13-slim").
 		WithMountedCache("/root/.cache/pip", client.CacheVolume("pip-cache")). //keeps a pip download cache between runs, so the second run is much faster
@@ -53,6 +53,13 @@ func Build(ctx context.Context) error {
 		}
 		for _, cmd := range cmds {
 			python = python.WithExec(cmd)
+		}
+	}
+
+	// copy the MLflow state (runs + model registry) back to the host
+	if slices.Contains(stages, "train") || slices.Contains(stages, "export") {
+		if _, err := python.Directory("/app/mlflow-state").Export(ctx, "../mlflow-state"); err != nil {
+			return err
 		}
 	}
 
