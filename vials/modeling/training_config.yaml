@@ -8,6 +8,7 @@ training:
   early_stop_patience: 2
   scheduler_patience: 3
   random_state: 42
+  num_workers: 2
 
 image_specs:
   image_size: [64, 64]

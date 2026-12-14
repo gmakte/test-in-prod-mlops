@@ -256,6 +256,9 @@ def load_splits(input_dir=PROCESSED_DATA_DIR):
     """Load the train/val/test splits exported by this stage."""
     return tuple(load_split(input_dir / f"{name}.csv") for name in SPLIT_NAMES)
 
+def load_num_workers():
+    with open(TRAINING_CONFIG_PATH) as f:
+        return yaml.safe_load(f)["training"]["num_workers"]
 
 def load_batch_size():
     with open(TRAINING_CONFIG_PATH) as f:
@@ -277,6 +280,8 @@ def create_dataloaders(
         batch_size = load_batch_size()
     print(f"\nCreating DataLoaders with batch_size={batch_size}...")
 
+    workers = load_num_workers()
+
     train_paths, train_labels = zip(*train_dataset) if train_dataset else ([], [])
     val_paths, val_labels = zip(*val_dataset) if val_dataset else ([], [])
     test_paths, test_labels = zip(*test_dataset) if test_dataset else ([], [])
@@ -289,11 +294,11 @@ def create_dataloaders(
     pin_memory = torch.cuda.is_available()
 
     train_loader = DataLoader(
-        train_data, batch_size=batch_size, shuffle=True, pin_memory=pin_memory
+        train_data, batch_size=batch_size, shuffle=True, pin_memory=pin_memory, num_workers=workers
     )
-    val_loader = DataLoader(val_data, batch_size=batch_size, shuffle=False, pin_memory=pin_memory)
+    val_loader = DataLoader(val_data, batch_size=batch_size, shuffle=False, pin_memory=pin_memory, num_workers=workers)
     test_loader = DataLoader(
-        test_data, batch_size=batch_size, shuffle=False, pin_memory=pin_memory
+        test_data, batch_size=batch_size, shuffle=False, pin_memory=pin_memory, num_workers=workers
     )
 
     print(f"  Train: {len(train_loader)} batches")
