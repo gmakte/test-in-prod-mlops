@@ -5,17 +5,20 @@ import shutil
 import tempfile
 import time
 
+import cloudpickle
 from loguru import logger
 import mlflow
 from mlflow import MlflowClient
 from mlflow.exceptions import MlflowException
 import typer
 
+import vials
 from vials.config import (
     ARTIFACT_PATH,
     EXPERIMENT_NAME,
     MODEL_NAME,
     MODEL_PATH,
+    MODELS_DIR,
 )
 from vials.modeling.train import setup_mlflow_tracking
 
@@ -193,6 +196,15 @@ def write_version_info(client, model_name, export_dir=MODEL_PATH, fallback_versi
     logger.info("Version info: {}", version_info)
 
 
+def export_pickle(export_dir=MODEL_PATH, pickle_path=MODELS_DIR / "model.pkl"):
+    """Save the exported model as one model.pkl file, with our code inside it."""
+    wrapper = mlflow.pyfunc.load_model(str(export_dir)).unwrap_python_model()
+    cloudpickle.register_pickle_by_value(vials)
+    with open(pickle_path, "wb") as f:
+        cloudpickle.dump(wrapper, f)
+    logger.info("Saved model with code included to: {}", Path(pickle_path).resolve())
+
+
 @app.command()
 def main():
     """Select the best model, promote it if it beats production, and export it."""
@@ -212,6 +224,7 @@ def main():
     logger.info("  Source: {}", model_uri)
     export_model(model_uri)
     write_version_info(client, MODEL_NAME, fallback_version=version)
+    export_pickle()
 
 
 if __name__ == "__main__":
