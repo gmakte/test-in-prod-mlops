@@ -52,6 +52,11 @@ jobs:
           path: output/
           if-no-files-found: error
 
+      - name: Test model inference using model validator
+        uses: lasselundstenjensen/itu-sdse-project-model-validator@main
+        with:
+          artifact_name: model-pkl
+
       # next run restores this to keep the history of past models. Only main
       # runs are restored from, so PR experiments don't pollute the registry.
       - name: Upload mlflow-state
@@ -61,6 +66,7 @@ jobs:
           path: mlflow-state/
           include-hidden-files: true
           if-no-files-found: error
+
   deploy:
     needs: pipeline
     if: github.ref == 'refs/heads/main'
