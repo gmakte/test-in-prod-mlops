@@ -8,6 +8,7 @@ on:
 permissions:
   contents: read
   packages: write
+  actions: read # to find and download the previous run's mlflow-state artifact
 
 jobs:
   pipeline:
@@ -24,6 +25,20 @@ jobs:
         working-directory: go
         run: go test -v ./...
 
+      # restore the model history from the latest main run that uploaded it
+      - name: Restore mlflow-state from last main run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_id=$(gh api "repos/${{ github.repository }}/actions/artifacts?name=mlflow-state&per_page=100" \
+            --jq '[.artifacts[] | select(.expired == false and .workflow_run.head_branch == "main")] | first | .workflow_run.id // empty')
+          if [ -n "$run_id" ]; then
+            echo "Restoring mlflow-state from run $run_id"
+            gh run download "$run_id" --repo "${{ github.repository }}" --name mlflow-state --dir mlflow-state
+          else
+            echo "No previous mlflow-state artifact, starting with empty history"
+          fi
+
       - name: Run Dagger pipeline
         working-directory: go
         env:
@@ -35,6 +50,16 @@ jobs:
         with:
           name: model
           path: output/
+          if-no-files-found: error
+
+      # next run restores this to keep the history of past models. Only main
+      # runs are restored from, so PR experiments don't pollute the registry.
+      - name: Upload mlflow-state
+        uses: actions/upload-artifact@v4
+        with:
+          name: mlflow-state
+          path: mlflow-state/
+          include-hidden-files: true
           if-no-files-found: error
   deploy:
     needs: pipeline
